@@ -1,0 +1,79 @@
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage directory used by tools like istanbul
+coverage/
+*.cover
+.nyc_output
+
+# Database
+*.db
+*.sqlite3
+
+# Docker
+.dockerignore
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Dependency directories
+.pip/
+
+# Python virtual environments
+venv/
+env/
+ENV/
+
+# Alembic
+alembic/versions/*.py
+!alembic/versions/__init__.py
+
+# SSL certificates (if any)
+deploy/ssl/
+*.pem
+*.key
+*.crt
+
+# Temporary files
+tmp/
+temp/
+
+# Local development
+.local/

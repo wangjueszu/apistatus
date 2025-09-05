@@ -1,0 +1,101 @@
+version: '3.8'
+
+services:
+  # Database
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-status_root_pwd}
+      MYSQL_DATABASE: ${DB_NAME:-statusdb}
+      MYSQL_USER: ${DB_USER:-statususer}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-status_pwd}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "${DB_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Backend API
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=mysql+pymysql://${DB_USER:-statususer}:${DB_PASSWORD:-status_pwd}@db:3306/${DB_NAME:-statusdb}
+      - REMOTE_DB_HOST=${REMOTE_DB_HOST:-localhost}
+      - REMOTE_DB_PORT=${REMOTE_DB_PORT:-3306}
+      - REMOTE_DB_NAME=${REMOTE_DB_NAME:-oneapi}
+      - REMOTE_DB_USER=${REMOTE_DB_USER:-readonly}
+      - REMOTE_DB_PASSWORD=${REMOTE_DB_PASSWORD:-password}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-your-secret-key-change-in-production}
+      - JWT_EXPIRE_MINUTES=${JWT_EXPIRE_MINUTES:-30}
+      - DEFAULT_ADMIN_USERNAME=${DEFAULT_ADMIN_USERNAME:-admin}
+      - DEFAULT_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:-admin123}
+      - CORS_ORIGINS=["http://localhost:3000","http://localhost"]
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Aggregator Service
+  aggregator:
+    build:
+      context: .
+      dockerfile: aggregator/Dockerfile
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=mysql+pymysql://${DB_USER:-statususer}:${DB_PASSWORD:-status_pwd}@db:3306/${DB_NAME:-statusdb}
+      - REMOTE_DB_HOST=${REMOTE_DB_HOST:-localhost}
+      - REMOTE_DB_PORT=${REMOTE_DB_PORT:-3306}
+      - REMOTE_DB_NAME=${REMOTE_DB_NAME:-oneapi}
+      - REMOTE_DB_USER=${REMOTE_DB_USER:-readonly}
+      - REMOTE_DB_PASSWORD=${REMOTE_DB_PASSWORD:-password}
+      - USE_TIME_UNIT=${USE_TIME_UNIT:-ms}
+      - AGG_WINDOW_MINUTES=${AGG_WINDOW_MINUTES:-30}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+
+  # Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:${API_PORT:-8000}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - api
+
+volumes:
+  db_data:
